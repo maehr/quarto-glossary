@@ -33,22 +33,42 @@
         container: 'body'
       });
     });
+  }
 
-    // Close other popovers when one is opened (only one at a time)
-    glossaryElements.forEach(function(element) {
-      element.addEventListener('show.bs.popover', function() {
-        // Hide all other popovers
-        glossaryElements.forEach(function(otherElement) {
-          if (otherElement !== element) {
-            const popover = window.bootstrap.Popover.getInstance(otherElement);
-            if (popover) {
-              popover.hide();
-            }
-          }
-        });
-      });
+  /**
+   * Hide every open glossary popover, except the one belonging to `exception`
+   */
+  function hideGlossaryPopovers(exception) {
+    document.querySelectorAll('.glossary[data-bs-toggle="popover"]').forEach(function(element) {
+      const popover = window.bootstrap?.Popover.getInstance(element);
+      if (popover && element !== exception) {
+        popover.hide();
+      }
     });
   }
+
+  // Only one popover at a time
+  document.addEventListener('show.bs.popover', function(event) {
+    if (event.target.matches('.glossary')) {
+      hideGlossaryPopovers(event.target);
+    }
+  });
+
+  // Dismiss by clicking or tapping outside. Uses pointerup because iOS Safari does not
+  // send click events for plain text, and a touch that scrolls the page ends in
+  // pointercancel instead, so scrolling leaves the popover open.
+  document.addEventListener('pointerup', function(event) {
+    if (!event.target.closest('.popover')) {
+      hideGlossaryPopovers(event.target.closest('.glossary'));
+    }
+  });
+
+  // Dismiss with Escape
+  document.addEventListener('keydown', function(event) {
+    if (event.key === 'Escape') {
+      hideGlossaryPopovers();
+    }
+  });
 
   // Initialize when DOM is ready
   if (document.readyState === 'loading') {
