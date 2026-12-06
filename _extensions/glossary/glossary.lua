@@ -24,25 +24,14 @@ local function kwExists(kwargs, keyword)
     return false
 end
 
--- Function to sort a Lua table by keys
-function sortByKeys(tbl)
-    local sortedKeys = {}
-
-    -- Extract keys from the table and store them in the 'sortedKeys' array
+-- Return the keys of a Lua table in alphabetical order
+local function sortedKeys(tbl)
+    local keys = {}
     for key, _ in pairs(tbl) do
-        table.insert(sortedKeys, key)
+        table.insert(keys, key)
     end
-
-    -- Sort the keys alphabetically
-    table.sort(sortedKeys)
-
-    -- Create a new table with the sorted keys
-    local sortedTable = {}
-    for _, key in pairs(sortedKeys) do
-        sortedTable[key] = tbl[key]
-    end
-
-    return sortedTable
+    table.sort(keys)
+    return keys
 end
 
 local function read_metadata_file(fname)
@@ -166,15 +155,15 @@ return {
 
   -- create glossary table
   if kwExists(kwargs, "table") then
-    local sortedTable = sortByKeys(globalGlossaryTable)
+    local keys = sortedKeys(globalGlossaryTable)
 
     if is_html then
       local gt = "<table class='glossary_table'>\n"
       gt = gt .. "<tr><th> Term </th><th> Definition </th></tr>\n"
 
-      for key, value in pairs(sortedTable) do
+      for _, key in ipairs(keys) do
           gt = gt .. "<tr><td>" .. key
-          gt = gt .. "</td><td>" .. value .. "</td></tr>\n"
+          gt = gt .. "</td><td>" .. globalGlossaryTable[key] .. "</td></tr>\n"
       end
       gt = gt .. "</table>"
 
@@ -182,9 +171,9 @@ return {
     end
 
     local entries = {}
-    for key, value in pairs(sortedTable) do
+    for _, key in ipairs(keys) do
       local termInlines = parseInlines(key)
-      local definitionBlocks = parseBlocks(value)
+      local definitionBlocks = parseBlocks(globalGlossaryTable[key])
       -- DefinitionList expects a list of definition block lists.
       local definitions = { definitionBlocks }
       table.insert(entries, { termInlines, definitions })
@@ -197,6 +186,8 @@ return {
   local options = mergeOptions(kwargs, meta)
 
   local display = pandoc.utils.stringify(args[1])
+  -- Quarto keeps the quotes around arguments in raw HTML, including comments
+  display = display:gsub('^"(.*)"$', '%1')
   local term = string.lower(display)
 
   if kwExists(kwargs, "display") then
@@ -218,6 +209,8 @@ return {
     -- quarto.log.output()
     if kwExists(glossary, term) then
       def = pandoc.utils.stringify(glossary[term])
+    else
+      quarto.log.warning("Glossary term '" .. term .. "' not found in " .. options.path)
     end
   end
 
